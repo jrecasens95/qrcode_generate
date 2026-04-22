@@ -1,0 +1,7 @@
+*.png
+*.exe
+*.out
+qrcode-generate
+qrcode
+dist/
+node_modules/
