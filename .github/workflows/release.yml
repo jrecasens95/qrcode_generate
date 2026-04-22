@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: darwin
+            goarch: arm64
+            ext: ""
+            archive: tar.gz
+            artifact_name: qrcode-generate_darwin_arm64.tar.gz
+          - goos: darwin
+            goarch: amd64
+            ext: ""
+            archive: tar.gz
+            artifact_name: qrcode-generate_darwin_amd64.tar.gz
+          - goos: linux
+            goarch: amd64
+            ext: ""
+            archive: tar.gz
+            artifact_name: qrcode-generate_linux_amd64.tar.gz
+          - goos: linux
+            goarch: arm64
+            ext: ""
+            archive: tar.gz
+            artifact_name: qrcode-generate_linux_arm64.tar.gz
+          - goos: windows
+            goarch: amd64
+            ext: ".exe"
+            archive: zip
+            artifact_name: qrcode-generate_windows_amd64.zip
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Build binary
+        env:
+          CGO_ENABLED: 0
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p dist
+          go build -o "dist/qrcode-generate${{ matrix.ext }}" .
+
+      - name: Package tar.gz artifact
+        if: matrix.archive == 'tar.gz'
+        run: |
+          tar -C dist -czf "dist/${{ matrix.artifact_name }}" "qrcode-generate${{ matrix.ext }}"
+
+      - name: Package zip artifact
+        if: matrix.archive == 'zip'
+        run: |
+          cd dist
+          zip "${{ matrix.artifact_name }}" "qrcode-generate${{ matrix.ext }}"
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ matrix.artifact_name }}
